@@ -8,6 +8,52 @@ This repository contains the Arduino firmware and the hardware/setup documentati
 
 ---
 
+## Prototype
+
+<p align="center">
+  <img src="./prototype.jpg" alt="Arduino UNO connected to an MQ-2 sensor module, two LEDs on a breadboard, and a buzzer" width="600">
+</p>
+
+> **Wiring note:** In this photo, the MQ-2 signal wire is connected to a digital pin. The firmware and pin table below expect **MQ-2 AO → A0**, so move that wire before uploading this sketch.
+
+## Architecture
+
+### System block diagram
+
+```mermaid
+flowchart LR
+    PWR["USB 5 V supply"] --> UNO
+    MQ2["MQ-2 sensor module"] -- "AO to A0" --> ADC
+
+    subgraph UNO["Arduino UNO"]
+        direction TB
+        ADC["10-bit ADC"] --> AVG["Average of 10 samples"]
+        AVG --> HYS["Threshold check with hysteresis"]
+        HYS --> STATE["Alarm state"]
+    end
+
+    STATE -- "D8" --> BUZ["Active buzzer"]
+    STATE -- "D9" --> RED["Red LED"]
+    STATE -- "D10" --> GRN["Green LED"]
+    STATE -- "9600 baud" --> SER["Serial Monitor"]
+```
+
+### Firmware state diagram
+
+```mermaid
+stateDiagram-v2
+    state "Warm-up (green LED on)" as Warmup
+    state "Normal (green LED on)" as Normal
+    state "Alarm (buzzer on, red LED blinking)" as Alarm
+
+    [*] --> Warmup: power on / reset
+    Warmup --> Normal: 60 s elapsed
+    Normal --> Alarm: reading ≥ 350
+    Alarm --> Normal: reading ≤ 310
+```
+
+---
+
 ## Project overview
 
 The system continuously samples the MQ-2 module's analog output after a startup stabilization delay. It uses two threshold values (hysteresis) so that the alarm does not rapidly switch on and off when the reading fluctuates near the trigger point.
@@ -143,6 +189,7 @@ The Arduino UNO's `analogRead()` normally returns a raw 10-bit reading from 0 to
 Arduino-Based-Smoke-Detection-and-Fire-Alert-System/
 ├── Smoke_Detection_Fire_Alert.ino   # Arduino firmware
 ├── README.md                        # Project documentation
+├── prototype.jpg                    # Photo of the hardware prototype
 └── LICENSE                          # MIT License
 ```
 
